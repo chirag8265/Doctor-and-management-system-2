@@ -1,12 +1,11 @@
-const User = require('../models/User');
-const DoctorProfile = require('../models/DoctorProfile');
+const mockData = require('../utils/mockData');
 
 // @desc    Get all doctors
 // @route   GET /api/doctors
 // @access  Public/Patient
 const getDoctors = async (req, res) => {
   try {
-    const doctors = await DoctorProfile.find().populate('userId', 'name email');
+    const doctors = mockData.getAllDoctors();
     res.json(doctors);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -18,11 +17,12 @@ const getDoctors = async (req, res) => {
 // @access  Public/Patient
 const getDoctorById = async (req, res) => {
   try {
-    const doctor = await DoctorProfile.findById(req.params.id).populate('userId', 'name email');
+    const doctor = mockData.findDoctorProfileById(req.params.id);
     if (doctor) {
-      res.json(doctor);
+      const user = mockData.findUserById(doctor.userId);
+      res.json({ ...doctor, userId: user });
     } else {
-      res.status(404).json({ message: 'Doctor not found' });
+       res.status(404).json({ message: 'Doctor not found' });
     }
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -1,4 +1,4 @@
-const Appointment = require('../models/Appointment');
+const mockData = require('../utils/mockData');
 
 // @desc    Create an appointment
 // @route   POST /api/appointments
@@ -8,16 +8,15 @@ const createAppointment = async (req, res) => {
     const { doctorId, date, time } = req.body;
     
     // Create appointment
-    const appointment = new Appointment({
-      patientId: req.user._id,
+    const appointment = mockData.createAppointment({
+      patientId: req.user.id,
       doctorId,
       date,
       time,
       status: 'pending'
     });
 
-    const createdAppointment = await appointment.save();
-    res.status(201).json(createdAppointment);
+    res.status(201).json(appointment);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -28,16 +27,8 @@ const createAppointment = async (req, res) => {
 // @access  Private
 const getUserAppointments = async (req, res) => {
   try {
-    let appointments;
-    if (req.user.role === 'doctor') {
-      appointments = await Appointment.find({ doctorId: req.user._id })
-        .populate('patientId', 'name email')
-        .sort({ date: 1 });
-    } else {
-      appointments = await Appointment.find({ patientId: req.user._id })
-        .populate('doctorId', 'name email')
-        .sort({ date: 1 });
-    }
+    const user = mockData.findUserById(req.user.id);
+    const appointments = mockData.getAppointmentsForUser(user._id, user.role);
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -50,16 +41,10 @@ const getUserAppointments = async (req, res) => {
 const updateAppointmentStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const appointment = await Appointment.findById(req.params.id);
+    const appointment = mockData.updateAppointmentStatus(req.params.id, status);
 
     if (appointment) {
-      if (appointment.doctorId.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
-         return res.status(403).json({ message: 'Not authorized to update this appointment' });
-      }
-
-      appointment.status = status;
-      const updatedAppointment = await appointment.save();
-      res.json(updatedAppointment);
+      res.json(appointment);
     } else {
       res.status(404).json({ message: 'Appointment not found' });
     }

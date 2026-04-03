@@ -1,6 +1,4 @@
-const User = require('../models/User');
-const DoctorProfile = require('../models/DoctorProfile');
-const PatientProfile = require('../models/PatientProfile');
+const mockData = require('../utils/mockData');
 const jwt = require('jsonwebtoken');
 
 // Generate JWT
@@ -16,22 +14,22 @@ const registerUser = async (req, res) => {
     const { name, email, password, role, ...profileData } = req.body;
 
     // Check if user exists
-    const userExists = await User.findOne({ email });
+    const userExists = mockData.findUserByEmail(email);
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
     // Create Base User
-    const user = await User.create({
+    const user = mockData.createUser({
       name,
       email,
-      password,
-      role: role || 'patient', // default to patient if not provided
+      password, // In a real app, hash this
+      role: role || 'patient',
     });
 
     // Create Role-specific profiles
     if (user.role === 'doctor') {
-      await DoctorProfile.create({
+      mockData.createDoctorProfile({
         userId: user._id,
         specialization: profileData.specialization || 'General',
         experience: profileData.experience || 0,
@@ -39,7 +37,7 @@ const registerUser = async (req, res) => {
         availability: profileData.availability || [],
       });
     } else if (user.role === 'patient') {
-      await PatientProfile.create({
+      mockData.createPatientProfile({
         userId: user._id,
         age: profileData.age || 0,
         gender: profileData.gender || 'Other',
@@ -47,17 +45,13 @@ const registerUser = async (req, res) => {
       });
     }
 
-    if (user) {
-      res.status(201).json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        token: generateToken(user._id),
-      });
-    } else {
-      res.status(400).json({ message: 'Invalid user data' });
-    }
+    res.status(201).json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      token: generateToken(user._id),
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -70,9 +64,9 @@ const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    const user = await User.findOne({ email });
+    const user = mockData.findUserByEmail(email);
 
-    if (user && (await user.matchPassword(password))) {
+    if (user && user.password === password) { // Simple password check for mock
       res.json({
         _id: user._id,
         name: user.name,
@@ -93,13 +87,16 @@ const loginUser = async (req, res) => {
 // @access  Private
 const getUserProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user._id).select('-password');
+    const user = mockData.findUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    
     let profile = null;
-
     if (user.role === 'doctor') {
-      profile = await DoctorProfile.findOne({ userId: user._id });
+      profile = mockData.findDoctorProfileByUserId(user._id);
     } else if (user.role === 'patient') {
-      profile = await PatientProfile.findOne({ userId: user._id });
+      profile = mockData.findPatientProfileByUserId(user._id);
     }
 
     res.json({ user, profile });

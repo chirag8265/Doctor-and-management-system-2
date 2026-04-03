@@ -1,4 +1,4 @@
-const Prescription = require('../models/Prescription');
+const mockData = require('../utils/mockData');
 
 // @desc    Create a prescription
 // @route   POST /api/prescriptions
@@ -7,15 +7,17 @@ const createPrescription = async (req, res) => {
   try {
     const { patientId, medicines, notes } = req.body;
 
-    const prescription = new Prescription({
+    const prescription = {
+      _id: Date.now().toString(),
       doctorId: req.user._id,
       patientId,
       medicines,
-      notes
-    });
+      notes,
+      date: new Date()
+    };
 
-    const createdPrescription = await prescription.save();
-    res.status(201).json(createdPrescription);
+    mockData.prescriptions.push(prescription);
+    res.status(201).json(prescription);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -28,12 +30,7 @@ const getPrescriptions = async (req, res) => {
   try {
     const { patientId } = req.params;
 
-    // Make sure patient is only getting their own prescriptions, or doctor is the one fetching
-    if (req.user.role === 'patient' && req.user._id.toString() !== patientId) {
-      return res.status(403).json({ message: 'Not authorized to view these prescriptions' });
-    }
-
-    const prescriptions = await Prescription.find({ patientId }).populate('doctorId', 'name email specialization');
+    const prescriptions = mockData.prescriptions.filter(p => p.patientId === patientId);
     res.json(prescriptions);
   } catch (error) {
     res.status(500).json({ message: error.message });
